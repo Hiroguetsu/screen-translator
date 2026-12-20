@@ -2,8 +2,6 @@ import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.google.services)
-    alias(libs.plugins.google.firebase.crashlytics)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
     alias(libs.plugins.compose.compiler)
@@ -47,8 +45,6 @@ android {
     } else if (gradle.startParameter.taskNames.any { it.contains("Release") }) {
         throw GradleException("릴리스 서명 값 없음: local.properties 에 KEYSTORE_FILE / KEY_ALIAS / KEY_PASSWORD 를 넣을 것")
     }
-    // AdMob 앱 ID 는 빌드 타입별로 둔다. 광고 단위 ID 는 코드에서 BuildConfig.DEBUG 로 고른다(AdGateActivity).
-    // 예전처럼 실행한 태스크 이름으로 고르면 `assembleDebug bundleRelease` 를 한 번에 돌릴 때 릴리스에 테스트 ID 가 들어갔다.
     buildTypes {
         debug {
             manifestPlaceholders["ADMOB_APP_ID"] = "ca-app-pub-xxxxxxxxxxxxxxxx~xxxxxxxxxx"
@@ -64,14 +60,9 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            // Crashlytics 매핑 파일 업로드는 minify 빌드에서 기본으로 켜진다(플러그인 3.0.8: getOrElse(isMinifyEnabled))
             signingConfig = signingConfigs.findByName("release")
         }
     }
-    // PP-OCRv5 모델 팩. 스토어 설치에서는 Play 가 설치 직후 받아 준다(fast-follow).
-    assetPacks += listOf(":paddle_models")
-    // installDebug 로 까는 APK 에는 팩이 따라가지 않는다. 디버그 빌드는 같은 모델을 APK 에셋으로도 넣어
-    // 기기에서 바로 돌려 볼 수 있게 한다 — 코드는 팩을 먼저 찾고 없으면 에셋을 본다(PaddleModelFiles).
     sourceSets.getByName("debug").assets.directories.add("../paddle_models/src/main/assets")
     lint {
         checkReleaseBuilds = false
@@ -128,11 +119,6 @@ dependencies {
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.coroutines.android)
 
-    // 우리는 WorkManager 를 직접 쓰지 않고, AdMob(play-services-ads)이 전이로 끌어온다.
-    // AdMob 전이본 2.7.0 은 구식 Room(2.2.5)을 동반해 R8 최소 규칙에서 WorkDatabase 생성이 깨진다.
-    // 그렇다고 2.9.0+ 로 올리면 JobScheduler.forNamespace(API34)를 호출해 일부 OEM 기기에서
-    // NoSuchMethodError 로 크래시난다(2.5.2 사례). → forNamespace 이전 마지막 버전 2.8.1 로 고정하고,
-    // R8 대비는 proguard 의 Room keep 규칙으로 방어한다.
     implementation(libs.androidx.work.runtime)
 
     // theme
@@ -140,13 +126,11 @@ dependencies {
     // icons
     implementation(libs.material.icons.extended)
 
-    // PP-OCRv5 추론(ML Kit 이 없는 문자권: 아랍·키릴·태국). 출시 APK 에 들어간다. 설치 크기 arm64 +17.6MB, 내려받기 약 +6.3MB
+    // PP-OCRv5 추론
     implementation(libs.onnxruntime.android)
-    // PP-OCRv5 모델 팩(:paddle_models, fast-follow)을 받는다.
     implementation(libs.play.asset.delivery)
 
-    // OCR: 언번들(GMS) 버전 — OCR 모델을 앱에 내장하지 않고 Play 서비스가 런타임에 제공해 앱 크기를 줄인다.
-    // 모델은 App.onCreate 에서 ModuleInstallClient 로 첫 실행 시 미리 내려받는다(첫 OCR 지연 방지).
+    // OCR: GMS
     implementation(libs.google.gms.mlkit.text.recognition)
     implementation(libs.google.gms.mlkit.text.recognition.chinese)
     implementation(libs.google.gms.mlkit.text.recognition.devanagari)
@@ -177,13 +161,3 @@ dependencies {
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.monitor)
 }
-
-
-
-
-
-
-
-
-
-
