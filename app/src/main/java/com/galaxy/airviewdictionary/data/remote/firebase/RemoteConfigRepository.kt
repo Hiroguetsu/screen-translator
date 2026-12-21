@@ -10,6 +10,12 @@ import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
 
+fun Any?.asLong(): Long = when (this) {
+    is Number -> this.toLong()
+    is String -> this.toLongOrNull() ?: 0L
+    else -> 0L
+}
+
 @Singleton
 class RemoteConfigRepository @Inject constructor(
     @ApplicationContext val context: Context,
@@ -63,8 +69,3 @@ class RemoteConfigRepository @Inject constructor(
 
     fun getGeminiTranslateModels(): List<String> = emptyList()
 
-    fun getClaudeTranslateModels(): List<String> = emptyList()
-
-    private val _remoteConfigFlow = MutableStateFlow>(emptyMap())
-    val remoteConfigFlow: StateFlow> get() = _remoteConfigFlow
-}
